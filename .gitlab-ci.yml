@@ -1,0 +1,45 @@
+# Самопроверка проекта: тот же smoke, что и `docker compose run --rm smoke`.
+# Запускается на каждый push в ветку и на merge request. Не редактируйте этот файл.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - check
+
+smoke:
+  stage: check
+  image: python:3.12-slim
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: smoke
+    SMOKE_DSN: "postgresql://postgres:smoke@postgres:5432/postgres"
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  cache:
+    key: smoke-pip
+    paths:
+      - .cache/pip
+  before_script:
+    - pip install --quiet "psycopg[binary]>=3.2,<4"
+    # ждём, пока сервис PostgreSQL примет подключения
+    - |
+      python - <<'EOF'
+      import os, time, psycopg
+      for _ in range(60):
+          try:
+              psycopg.connect(os.environ["SMOKE_DSN"], connect_timeout=2).close()
+              break
+          except psycopg.OperationalError:
+              time.sleep(1)
+      else:
+          raise SystemExit("PostgreSQL не поднялся за 60 секунд")
+      EOF
+  script:
+    - python tools/smoke.py --dsn "$SMOKE_DSN" --root .
