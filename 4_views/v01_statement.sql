@@ -18,4 +18,23 @@
 -- CREATE); важно, чтобы после него представление существовало.
 -- CURRENT_DATE, NOW() и CURRENT_TIMESTAMP запрещены.
 --
--- Ваш SQL код здесь
+CREATE OR REPLACE VIEW account_statement AS
+WITH entries AS (
+    SELECT from_account_id AS account_id, id, created_at, kind, -amount AS signed_amount
+    FROM operation
+    WHERE status = 'done' AND from_account_id IS NOT NULL
+
+    UNION ALL
+
+    SELECT to_account_id AS account_id, id, created_at, kind, amount AS signed_amount
+    FROM operation
+    WHERE status = 'done' AND to_account_id IS NOT NULL
+)
+SELECT a.number AS account_number, e.created_at, e.kind, e.signed_amount,
+       SUM(e.signed_amount) OVER (
+           PARTITION BY a.number
+           ORDER BY e.created_at, e.id
+           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS balance_after
+FROM entries AS e
+JOIN account AS a ON a.id = e.account_id;

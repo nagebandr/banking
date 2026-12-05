@@ -11,4 +11,11 @@
 --
 -- Планы до и после и объяснение — в 3_indexes/explain.md.
 --
--- Ваш SQL код здесь
+CREATE INDEX operation_sender_created_idx
+    ON operation (from_account_id, created_at) INCLUDE (amount);
+
+CREATE INDEX operation_pending_created_idx
+    ON operation (created_at) WHERE status = 'pending';
+
+CREATE INDEX operation_created_brin_idx
+    ON operation USING BRIN (created_at) WITH (pages_per_range = 32);

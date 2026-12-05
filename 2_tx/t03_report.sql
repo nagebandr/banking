@@ -17,4 +17,16 @@
 -- и завершайте сами (BEGIN … в начале, COMMIT в конце).
 -- Объяснение — в 2_tx/t03_answer.md.
 --
--- Ваш SQL код здесь
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+
+SELECT b.code AS branch_code, COALESCE(SUM(a.balance), 0) AS total_balance
+FROM branch AS b
+LEFT JOIN client AS c ON c.branch_id = b.id
+LEFT JOIN account AS a ON a.client_id = c.id
+GROUP BY b.code
+ORDER BY branch_code;
+
+SELECT COALESCE(SUM(balance), 0) AS bank_total
+FROM account;
+
+COMMIT;
